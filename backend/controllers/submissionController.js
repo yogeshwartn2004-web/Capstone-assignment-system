@@ -1,28 +1,22 @@
+// controllers/submissionController.js
 const Submission = require('../models/Submission');
-const Assignment = require('../models/Assignment');
 
-exports.getSubmissionsByAssignment = async (req, res) => {
+exports.createSubmission = async (req, res) => {
   try {
-    const { assignmentId } = req.params;
+    console.log('createSubmission body:', req.body, 'file:', req.file);
+    if (!req.body.assignmentId) return res.status(400).json({ error: 'assignmentId required' });
 
-    const submissions = await Submission.find({ assignment: assignmentId })
-      .populate('student', 'name email')
-      .sort({ submittedAt: -1 });
+    const payload = {
+      assignment: req.body.assignmentId,
+      student: req.user?.id || req.body.studentId,
+      file: req.file ? req.file.filename : undefined,
+      submittedAt: new Date()
+    };
 
-    res.json(submissions);
+    const s = await Submission.create(payload);
+    return res.status(201).json({ success: true, submission: s });
   } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};
-
-// get submissions for the authenticated student
-exports.getMySubmissions = async (req, res) => {
-  try {
-    const subs = await Submission.find({ student: req.user._id })
-      .populate('assignment', 'title teacher')
-      .sort({ submittedAt: -1 });
-    res.json(subs);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.error('ERROR createSubmission:', err);
+    return res.status(500).json({ error: err.message, stack: err.stack });
   }
 };

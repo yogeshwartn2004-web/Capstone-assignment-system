@@ -1,24 +1,25 @@
-const mongoose = require('mongoose');
+// backend/models/Submission.js
+const mongoose = require("mongoose");
 
-const submissionSchema = new mongoose.Schema({
-  assignment: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'Assignment',
-    required: true
-  },
-  student: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
-  },
-  fileUrl: {
-    type: String,
-    required: false   // ← CHANGED TO false (this was causing the error)
-  },
-  submittedAt: {
-    type: Date,
-    default: Date.now
-  }
+const submissionSchema = mongoose.Schema({
+  assignmentId: { type: mongoose.Schema.Types.ObjectId, ref: "Assignment", required: true },
+  studentId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  code: { type: String, required: true },
+  language_id: { type: Number, required: true },
+  score: { type: Number },
+  totalMarks: { type: Number },
+  testResults: [
+    {
+      input: String,
+      expected: String,
+      got: String,
+      passed: Boolean,
+      hidden: Boolean
+    }
+  ],
+  passedTests: Number,
+  totalTests: Number,
+  submittedAt: { type: Date, default: Date.now }
 });
 
-module.exports = mongoose.model('Submission', submissionSchema);
+module.exports = mongoose.model("Submission", submissionSchema);

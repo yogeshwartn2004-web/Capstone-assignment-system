@@ -1,112 +1,162 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+// src/components/AdminDashboard.js
+import React, { useState, useEffect } from "react";
+import axios from "axios";
 
-export default function AdminDashboard({ token }) {
+export default function AdminDashboard() {
   const [teachers, setTeachers] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
-  const [editing, setEditing] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [newTeacher, setNewTeacher] = useState({ name: "", email: "", password: "" });
 
+  // Load all teachers when page opens
   const loadTeachers = async () => {
-    setLoading(true);
     try {
-      const res = await axios.get('http://localhost:5000/api/admin/teachers', {
-        headers: { Authorization: `Bearer ${token}` }
+      const res = await axios.get("/api/admin/teachers", {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       });
       setTeachers(res.data);
+      setLoading(false);
     } catch (err) {
-      alert('Failed to load teachers');
-    } finally { setLoading(false); }
-  };
-
-  useEffect(() => { loadTeachers(); }, [token]);
-
-  const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    try {
-      await axios.post('http://localhost:5000/api/admin/teachers', form, { headers: { Authorization: `Bearer ${token}` } });
-      setForm({ name: '', email: '', password: '' });
-      loadTeachers();
-    } catch (err) {
-      alert(err.response?.data?.message || 'Create failed');
+      alert("Failed to load teachers");
+      setLoading(false);
     }
   };
 
-  const startEdit = (t) => {
-    setEditing(t);
-    setForm({ name: t.name, email: t.email, password: '' });
-  };
+  // Add this line to fix the ESLint warning
+  useEffect(() => {
+    loadTeachers();
+  }, []); // Empty array = run once on mount → safe & correct
 
-  const handleUpdate = async (e) => {
-    e.preventDefault();
+  // Alternative (even better): define loadTeachers inside useEffect
+  // Uncomment below and delete the function above if you prefer
+  /*
+  useEffect(() => {
+    const fetchTeachers = async () => {
+      try {
+        const res = await axios.get("/api/admin/teachers", {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        });
+        setTeachers(res.data);
+        setLoading(false);
+      } catch (err) {
+        alert("Failed to load teachers");
+        setLoading(false);
+      }
+    };
+    fetchTeachers();
+  }, []);
+  */
+
+  const addTeacher = async (e) => {
+    if (!newTeacher.name || !newTeacher.email || !newTeacher.password) {
+      alert("All fields required");
+      return;
+    }
     try {
-      await axios.put(`http://localhost:5000/api/admin/teachers/${editing._id}`, form, { headers: { Authorization: `Bearer ${token}` } });
-      setEditing(null);
-      setForm({ name: '', email: '', password: '' });
-      loadTeachers();
+      await axios.post("/api/admin/add-teacher", newTeacher, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      alert("Teacher added successfully!");
+      setNewTeacher({ name: "", email: "", password: "" });
+      loadTeachers(); // Refresh list
     } catch (err) {
-      alert(err.response?.data?.message || 'Update failed');
+      alert("Error adding teacher");
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this teacher?')) return;
+  const deleteTeacher = async (id) => {
+    if (!window.confirm("Delete this teacher?")) return;
     try {
-      await axios.delete(`http://localhost:5000/api/admin/teachers/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      await axios.delete(`/api/admin/teacher/${id}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
       loadTeachers();
     } catch (err) {
-      alert('Delete failed');
+      alert("Delete failed");
     }
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-8">
-      <h2 className="text-4xl font-bold text-center mb-6">Admin — Teacher Management</h2>
+    <div className="p-10 min-h-screen bg-gradient-to-br from-gray-900 to-black text-white">
+      <h1 className="text-5xl font-bold text-center mb-12">Admin Panel</h1>
 
-      <div className="bg-white shadow rounded-lg p-6 mb-8">
-        <h3 className="text-2xl font-semibold mb-4">{editing ? 'Edit Teacher' : 'Add Teacher'}</h3>
-        <form onSubmit={editing ? handleUpdate : handleCreate} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <input name="name" placeholder="Name" value={form.name} onChange={handleChange} className="p-3 border rounded" required />
-          <input name="email" placeholder="Email" value={form.email} onChange={handleChange} className="p-3 border rounded" type="email" required />
-          <input name="password" placeholder="Password" value={form.password} onChange={handleChange} className="p-3 border rounded" type="password" required={!editing} />
-          <div className="md:col-span-3 flex gap-4 mt-2">
-            <button type="submit" className="bg-blue-600 text-white px-6 py-3 rounded">{editing ? 'Update' : 'Create'}</button>
-            {editing && <button type="button" onClick={() => { setEditing(null); setForm({ name: '', email: '', password: '' }); }} className="px-6 py-3 border rounded">Cancel</button>}
-          </div>
-        </form>
+      {/* Add New Teacher */}
+      <div className="max-w-2xl mx-auto bg-gray-800 p-8 rounded-2xl shadow-2xl mb-12">
+        <h2 className="text-3xl font-bold mb-6">Add New Teacher</h2>
+        <div className="grid grid-cols-1 gap-6">
+          <input
+            type="text"
+            placeholder="Name"
+            value={newTeacher.name}
+            onChange={(e) => setNewTeacher({ ...newTeacher, name: e.target.value })}
+            className="p-4 rounded-lg bg-gray-700 text-white"
+          />
+          <input
+            type="email"
+            placeholder="Email"
+            value={newTeacher.email}
+            onChange={(e) => setNewTeacher({ ...newTeacher, email: e.target.value })}
+            className="p-4 rounded-lg bg-gray-700 text-white"
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            value={newTeacher.password}
+            onChange={(e) => setNewTeacher({ ...newTeacher, password: e.target.value })}
+            className="p-4 rounded-lg bg-gray-700 text-white"
+          />
+          <button
+            onClick={addTeacher}
+            className="py-4 bg-green-600 hover:bg-green-700 text-xl font-bold rounded-lg transition"
+          >
+            Add Teacher
+          </button>
+        </div>
       </div>
 
-      <div className="bg-white shadow rounded-lg p-6">
-        <h3 className="text-2xl font-semibold mb-4">Teachers</h3>
-        {loading ? <p>Loading...</p> : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full table-auto">
-              <thead>
-                <tr className="bg-gray-100">
-                  <th className="px-4 py-2 text-left">Name</th>
-                  <th className="px-4 py-2 text-left">Email</th>
-                  <th className="px-4 py-2 text-left">Created</th>
-                  <th className="px-4 py-2">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {teachers.map(t => (
-                  <tr key={t._id} className="border-b">
-                    <td className="px-4 py-2">{t.name}</td>
-                    <td className="px-4 py-2">{t.email}</td>
-                    <td className="px-4 py-2">{new Date(t.createdAt).toLocaleString()}</td>
-                    <td className="px-4 py-2 text-center">
-                      <button onClick={() => startEdit(t)} className="mr-2 px-4 py-2 bg-yellow-400 rounded">Edit</button>
-                      <button onClick={() => handleDelete(t._id)} className="px-4 py-2 bg-red-500 text-white rounded">Delete</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {/* Teachers List */}
+      <div className="max-w-5xl mx-auto">
+        <h2 className="text-4xl font-bold mb-8 text-center">All Teachers</h2>
+        {loading ? (
+          <p className="text-center text-2xl">Loading...</p>
+        ) : teachers.length === 0 ? (
+          <p className="text-center text-2xl text-gray-400">No teachers found</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {teachers.map((teacher) => (
+              <div
+                key={teacher._id}
+                className="bg-gray-800 p-8 rounded-2xl shadow-xl border border-gray-700"
+              >
+                <h3 className="text-2xl font-bold">{teacher.name}</h3>
+                <p className="text-gray-400 mt-2">{teacher.email}</p>
+                <p className="text-sm text-gray-500 mt-4">
+                  Joined: {new Date(teacher.createdAt).toLocaleDateString()}
+                </p>
+                <button
+                  onClick={() => deleteTeacher(teacher._id)}
+                  className="mt-6 w-full py-3 bg-red-600 hover:bg-red-700 rounded-lg font-bold transition"
+                >
+                  Delete Teacher
+                </button>
+              </div>
+            ))}
           </div>
         )}
+        Planning frontend and Judge0 integration...
+        Added 2 todos
+        
+        Good — I’ll implement everything sequentially. First I need one quick choice from you so I can continue without interruption:
+        
+        Choice A (recommended): I add a Docker Compose setup to run Judge0 CE locally (reproducible demo, no external API keys). I will:
+        
+        Add docker-compose.yml that runs Judge0 CE and Mongo (optional) and the backend (or provide instructions to run backend separately).
+        Update codeController to point to the local Judge0 URL by default.
+        Add frontend pages for problem creation, code editor/submission, and plagiarism report UI.
+        Choice B: Use a hosted Judge0 (RapidAPI or other). I will:
+        
+        Add frontend UIs and instructions, and show how to configure JUDGE0_BASE_URL/JUDGE0_KEY in .env.
+        You must supply the API key or accept rate limits.
+        Which do you want? Reply with A or B. If A, I’ll start by adding a docker-compose.yml and smal
       </div>
     </div>
   );

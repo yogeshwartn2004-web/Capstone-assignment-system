@@ -1,39 +1,51 @@
-// backend/server.js
+// --- debug & safety additions for server.js (paste after const app = express(); and route mounts) ---
 
-const express = require("express");
-const connectDB = require("./config/db");
-const path = require("path");
+const fs = require('fs');
+const path = require('path');
 const cors = require('cors');
-require("dotenv").config();
 
-const app = express();
+// ensure body parsing
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cors());
 
-// Connect Database
-connectDB();
+// ensure uploads folder exists
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+  console.log('Created uploads directory at', uploadDir);
+}
 
-// Init Middleware
-app.use(express.json({ extended: false }));
+// a simple ping route for connectivity tests
+app.get('/ping', (req, res) => res.send('pong'));
 
-// CORS: allow requests from frontend (handles preflight OPTIONS)
-// Use CORS and allow preflight; limit origin to frontend for security
-app.use(cors({
-  origin: 'http://localhost:3000',
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-}));
+// helper to list routes (temporary)
+function listRoutes(app) {
+  if (!app._router) { console.log('DEBUG: No app._router'); return; }
+  const routes = [];
+  app._router.stack.forEach(mw => {
+    if (mw.route) routes.push(mw.route);
+    else if (mw.name === 'router' && mw.handle && mw.handle.stack) {
+      mw.handle.stack.forEach(h => { if (h.route) routes.push(h.route); });
+    }
+  });
+  console.log('DEBUG: REGISTERED ROUTES:');
+  routes.forEach(r => {
+    const methods = Object.keys(r.methods).join(',').toUpperCase();
+    console.log(`${methods} ${r.path}`);
+  });
+}
+setImmediate(() => listRoutes(app));
 
-// Define Routes — THESE MUST BE EXACTLY MATCH FILE NAMES
-app.use("/api/auth", require("./routes/authRoutes"));
-app.use("/api/assignments", require("./routes/assignmentRoutes"));
-// Admin routes (teacher management)
-app.use("/api/admin", require("./routes/adminRoutes"));
-// Student submission and user routes
-app.use("/api/submissions", require("./routes/submissionRoutes"));
-app.use("/api/users", require("./routes/usersRoutes"));
+// global error handler (dev-friendly)
+app.use((err, req, res, next) => {
+  console.error('GLOBAL ERROR:', err && (err.stack || err.message || err));
+  res.status(err?.status || 500).json({
+    error: err?.message || 'Internal Server Error',
+    stack: process.env.NODE_ENV === 'production' ? undefined : err?.stack
+  });
+});
 
-// Serve uploaded files
-app.use("/uploads", express.static(path.join(__dirname, "uploads")));
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => console.log(`Server started on port ${PORT}`));
+// start server (bind to all interfaces)
+const port = process.env.PORT || 5000;
+app.listen(port, '0.0.0.0', () => console.log(`Server listening on ${port}`));
